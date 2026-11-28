@@ -98,6 +98,11 @@ button.cb:hover{background:#1d2329;border-color:#3a424b}
 .rvh{color:var(--mut);font:12px var(--m);margin:6px 2px 10px}
 .rvc{margin-bottom:10px}.rvc .pg{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font:500 12px var(--h);color:var(--gold)}
 .rvc .pg button{padding:5px 12px;font-size:12px}
+#qm{position:fixed;inset:0;z-index:45;background:#000b;display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 12px 16px;overflow:auto}
+#qm[hidden]{display:none}
+.qmb{background:var(--card);border:1px solid var(--line);border-radius:14px;width:100%;max-width:680px;margin:auto 0}
+.qmh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card2);border-radius:14px 14px 0 0;z-index:1}
+#qmc{padding:14px 16px 18px;display:grid;gap:10px}
 .note{color:var(--mut);font:12px/1.5 var(--h);margin-top:28px;padding-top:14px;border-top:1px solid var(--line)}
 @media(max-width:520px){.mh .mini{display:none}.mh p{font-size:12px}.tools label{margin-left:0}h1{font-size:19px}}
 </style></head><body><div class="wrap">
@@ -157,7 +162,7 @@ function render(){
   const cls='m'+(s.done?' done':'')+(m.n===open?' cur':'')+(late?' late':'')+(o?' open':'');
   const tag=s.done?'OK':late?'ATRASO':m.n===open?'ATUAL':dd?dd.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'';
   return `<div class="${cls}" data-n="${m.n}"><div class="mh"><div class="n"><span>#</span>${String(m.n).padStart(2,'0')}</div><p>${m.items.map(i=>i.law.split(' · ')[0]).join(' · ')}</p><span class="tag">${tag}</span><div class="mini"><i style="width:${prog(m.n)*100}%"></i></div><span class="chev">${o?'▾':'▸'}</span></div>${o?`<div class="mb">${body(m.n)}</div>`:''}</div>`}).join('');
-qstats();if(view==='r')renderRev();$('tools').style.display=view==='r'?'none':'';
+qstats();renderQM();if(view==='r')renderRev();$('tools').style.display=view==='r'?'none':'';
 }
 function body(n){
  const m=M[n-1],s=st(n);
@@ -240,9 +245,16 @@ function qcard(id,mode){const Q=QI[id],cur=(S.qz||{})[id],r=mode==='r'?redo[id]:
  const done=mode==='r'?!!r:!!cur,ok=mode==='r'?r==='ok':(cur&&cur.f);
  const fb=done?`<div class="fb ${ok?'ok':'no'}">${ok?'✓ Acertou!':'✕ Errou.'} Gabarito: ${Q[1]==='C'?'CERTO':'ERRADO'}${mode==='r'&&ok?' · sairá da revisão':''}</div><div class="ex">Texto da lei (${plabel(Q[4])}): ${bx(Q[3])}</div>`:`<div class="qb"><button class="cb" data-a="C">Certo</button><button class="cb" data-a="E">Errado</button></div>`;
  return `<div class="qq${done?(ok?' ok':' no'):''}" data-q="${id}"><div class="qt">${esc(Q[2])}</div>${fb}</div>`}
-function qsec(n){const m=M[n-1];return m.items.map((it,x)=>{const k=n+'-'+x,L=QZ[k];if(!L||!L.length)return `<div class="qs"><div class="qh2">📝 Questões · ${esc(lawS(it))}</div><div class="ex">Sem questões geradas para este trecho (pouco texto de lei nas páginas).</div></div>`;
+function qblocks(n){const m=M[n-1];return m.items.map((it,x)=>{const k=n+'-'+x,L=QZ[k];if(!L||!L.length)return `<div class="qs"><div class="qh2">📝 Questões · ${esc(lawS(it))}</div><div class="ex">Sem questões geradas para este trecho (pouco texto de lei nas páginas).</div></div>`;
  const d=L.filter(q=>(S.qz||{})[q[0]]).length;
  return `<div class="qs"><div class="qh2">📝 Questões · ${esc(lawS(it))}<small>${d}/${L.length} · Julgue Certo ou Errado</small></div>${L.map(q=>qcard(q[0],'m')).join('')}</div>`}).join('')}
+function qsec(n){let t=0,d=0,a=0;M[n-1].items.forEach((it,x)=>(QZ[n+'-'+x]||[]).forEach(q=>{t++;const c=(S.qz||{})[q[0]];if(c){d++;a+=c.f}}));
+ return t?`<button class="ghost" data-qo="${n}">📝 Abrir questões <small style="margin-left:6px;font-family:var(--m)">${d}/${t}${d?' · '+Math.round(a/d*100)+'% de acerto':''}</small></button>`:`<div class="ex">Sem questões geradas para esta missão.</div>`}
+let qopen=0;
+const qm=document.createElement('div');qm.id='qm';qm.hidden=true;qm.innerHTML='<div class="qmb"><div class="qmh"><b id="qmt"></b><button class="ghost" id="qmx">Fechar</button></div><div id="qmc"></div></div>';document.body.appendChild(qm);
+function renderQM(){if(view!=='m')qopen=0;if(!qopen){qm.hidden=true;document.body.style.overflow='';return}qm.hidden=false;document.body.style.overflow='hidden';$('qmt').textContent='Questões · Missão '+String(qopen).padStart(2,'0');$('qmc').innerHTML=qblocks(qopen)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-qo]');if(b){qopen=+b.dataset.qo;render();return}if(e.target.id==='qmx'||e.target.id==='qm'){qopen=0;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&qopen){qopen=0;render()}});
 function renderRev(){const ids=QIDS.filter(id=>(S.qz&&S.qz[id]&&!S.qz[id].ok)||redo[id]);
  $('grid').innerHTML=ids.length?`<div class="rvh">${pending().length} questão(ões) para rever. Estude a página indicada e refaça.</div>`+ids.map(id=>{const Q=QI[id];return `<div class="rvc"><div class="pg"><span>Estudar: ${esc(lawS(Q[5]))} · ${plabel(Q[4])}</span><button class="ghost" data-rp="${Q[4]}" data-rt="${esc(lawS(Q[5]))}">Abrir página no leitor</button></div>${qcard(id,'r')}</div>`}).join(''):'<div class="rvh">Nenhuma questão para revisar. As que você errar aparecem aqui, com a página para estudar.</div>'}
 document.addEventListener('click',e=>{const t=e.target;let b;
